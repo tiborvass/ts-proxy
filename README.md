@@ -35,7 +35,7 @@ Usage of ts-proxy:
 ## General
 `bind_addr`, `connect_addr`, and `tailscale_addr` share basically the same syntax: `host:port`.
 If a host string ends with `.tshost`, it will be replaced by the corresponding IP(v4) address using Tailscale DNS.
-`.tshost` can be a shorthand for `[hostname].tshost`.
+`.tshost` can be a shorthand for `[hostname].tshost`. `connect_addr` can be a path to a unix socket.
 SOCKS and forward options can be specified multiple times.
 
 `-tcp-timeout` sets the TCP timeout in SOCKS5. `-udp-timeout` sets the UDP timeout for both UDP port forwarding and SOCKS5 UDP Associate.

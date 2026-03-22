@@ -1,18 +1,47 @@
 package tsproxy
 
 import (
+	"fmt"
 	"io"
 	"log"
 	"net"
+	"os"
+	"strings"
 	"sync"
 	"time"
 )
 
+func resolveUnixSocket(addr string) (string, string, error) {
+	if _, _, err := net.SplitHostPort(addr); err == nil {
+		return "tcp", addr, nil
+	}
+	if strings.Contains(addr, "/") {
+		return "unix", addr, nil
+	}
+	fi, err := os.Lstat(addr)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return "tcp", addr, nil
+		}
+		return "", "", err
+	}
+	if fi.Mode()&os.ModeSocket == 0 {
+		return "", "", fmt.Errorf("address %q exists but is not a unix socket", addr)
+	}
+	return "unix", addr, nil
+}
+
 func (t *TsProxy) ForwardTCP(bind, connect string, useTLS bool) error {
 	var ln net.Listener
 	var err error
+	var network string
 	bind = resolveTshost(t.tsServer, t.tsServer.Hostname, bind)
 	connect = resolveTshost(t.tsServer, t.tsServer.Hostname, connect)
+	network, connect, err = resolveUnixSocket(connect)
+	if err != nil {
+		log.Printf("[TCP] Invalid target (%s): %v", connect, err)
+		return err
+	}
 	if useTLS {
 		ln, err = t.tsServer.ListenTLS("tcp", bind)
 	} else {
@@ -36,7 +65,7 @@ func (t *TsProxy) ForwardTCP(bind, connect string, useTLS bool) error {
 		go func(src net.Conn) {
 			defer src.Close()
 			// ターゲットへ接続
-			dst, err := dialAny(t.tsServer, "tcp", connect)
+			dst, err := dialAny(t.tsServer, network, connect)
 			if err != nil {
 				log.Printf("[TCP] Dial failed (%s): %v", connect, err)
 				return
